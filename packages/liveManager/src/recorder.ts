@@ -15,8 +15,14 @@ export interface RecorderCreateOpts<E extends AnyObject = UnknownObject> {
   channelId: ChannelId;
   // 预期上它应该是一个系统内的唯一 id，用于操作时的目标指定
   id?: string;
+  /** 归属的录制配置 id，为空表示默认配置 */
+  profileId?: string;
   // 备注，可填入频道名、主播名等
   remarks?: string;
+  // 录制器独立的保存路径，为空时使用 manager.savePathRule
+  savePath?: string;
+  // 录制器独立的命名规则，为空时使用 manager.savePathRule 的目录名部分
+  nameRule?: string;
   // 权重，值越大，UI显示越靠前
   weight?: number;
   // 为 true 时 manager 将跳过自动检查

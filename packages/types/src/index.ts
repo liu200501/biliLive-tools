@@ -38,8 +38,11 @@ export const recorderNoGlobalFollowFields: Array<
     keyof Recorder,
     | "providerId"
     | "id"
+    | "profileId"
     | "channelId"
     | "remarks"
+    | "savePath"
+    | "nameRule"
     | "extra"
     | "disableAutoCheck"
     | "sendToWebhook"
@@ -519,11 +522,26 @@ export interface GlobalRecorder {
   tiktok: TikTokRecorderConfig;
 }
 
+/** 录制配置预设，每套配置拥有独立的录制参数与直播间 */
+export interface RecorderProfile {
+  id: string;
+  /** 配置名称，如"原画质""高清" */
+  name: string;
+  /** 该配置的完整录制参数，含账号 */
+  config: GlobalRecorder;
+}
+
 export interface Recorder {
   providerId: "DouYu" | "HuYa" | "Bilibili" | "DouYin" | "XHS" | "TikTok";
   id: string;
+  /** 归属的录制配置 id，为空表示默认配置 */
+  profileId?: string;
   channelId: string;
   remarks?: string;
+  /** 录制器独立的保存路径，为空时跟随全局配置 */
+  savePath?: string;
+  /** 录制器独立的命名规则，为空时跟随全局配置 */
+  nameRule?: string;
   streamPriorities: any[];
   sourcePriorities: any[];
   extra: {
@@ -898,6 +916,8 @@ export interface AppConfig {
   };
   /** 录制配置 */
   recorder: GlobalRecorder;
+  /** 额外的录制配置（不含默认配置），每套配置有独立的直播间 */
+  recorderProfiles?: RecorderProfile[];
   /** 抖音 PK 主播档案，用于补全 PK 报文里缺失的昵称与主页 */
   douyinAnchorProfiles?: DouyinAnchorProfile[];
   /** 抖音 PK 主播在线补全开关与缓存 */

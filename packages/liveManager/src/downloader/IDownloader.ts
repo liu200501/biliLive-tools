@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 
 import type { VideoFormat } from "../index.js";
 import type { FormatName } from "./index.js";
-import type { XmlStreamController } from "../xml_stream_controller.js";
+import type { PkAnchorOptions, XmlStreamController } from "../xml_stream_controller.js";
 import type { VideoFileCompletedPayload } from "./streamManager.js";
 
 export type Segment = number | string | undefined;
@@ -30,6 +30,8 @@ export interface BaseRecorderOptions {
   };
   videoFormat?: VideoFormat;
   proxy?: string;
+  /** 主播档案补全（抖音 PK 报文只有数字 uid，昵称/主页需另行查询） */
+  anchorOptions?: PkAnchorOptions;
 }
 
 /**

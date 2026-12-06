@@ -445,6 +445,7 @@ export const APP_DEFAULT_CONFIG: AppConfig = {
     subSavePath: "",
   },
   recorders: [],
+  recorderProfiles: [],
   douyinAnchorProfiles: [],
   douyinAnchorLookup: {
     enabled: true,
@@ -875,6 +876,8 @@ export const videoEncoders = [
 export const defaultRecordConfig: Omit<Recorder, "id"> = {
   providerId: "DouYu",
   channelId: "",
+  savePath: "",
+  nameRule: "",
   segment: "60",
   quality: "highest",
   disableProvideCommentsWhenRecording: false,

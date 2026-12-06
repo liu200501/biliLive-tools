@@ -1,4 +1,3 @@
-import { exec } from "node:child_process";
 import path from "node:path";
 import fs from "fs-extra";
 import { default as checkDiskSpace } from "check-disk-space";
@@ -24,21 +23,25 @@ router.get("/version", (ctx) => {
 });
 
 function getDriveLetters(): Promise<string[]> {
-  return new Promise((resolve, reject) => {
-    exec("wmic logicaldisk get name", { windowsHide: true }, (error, stdout, stderr) => {
-      if (error) {
-        reject(`Error: ${stderr}`);
-        return;
-      }
-
-      // 解析输出，提取盘符
-      const drives = stdout
-        .split("\r\r\n")
-        .filter((line) => line.trim() && line.includes(":"))
-        .map((line) => line.trim());
-
-      resolve(drives);
-    });
+  return new Promise((resolve) => {
+    // Windows 11 24H2 起默认移除了 wmic，这里改用 fs 直接探测 A-Z 盘符，零外部依赖
+    const candidates = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => `${letter}:\\`);
+    const found: string[] = [];
+    let pending = candidates.length;
+    if (pending === 0) {
+      resolve(found);
+      return;
+    }
+    for (const drive of candidates) {
+      fs.access(drive, fs.constants.F_OK, (err) => {
+        if (!err) found.push(drive);
+        pending -= 1;
+        if (pending === 0) {
+          found.sort();
+          resolve(found);
+        }
+      });
+    }
   });
 }
 

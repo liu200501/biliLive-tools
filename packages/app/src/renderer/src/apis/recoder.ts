@@ -100,6 +100,14 @@ const parsePkReportAnchors = async (
   return res.data.payload;
 };
 
+/** 按 uid 批量补全主播昵称与主页，结果会写回设置里的 PK 主播档案 */
+const resolvePkReportAnchors = async (
+  uids: string[],
+): Promise<RecorderAPI["resolvePkReportAnchors"]["Resp"]> => {
+  const res = await request.post(`/recorder/pk/anchors/resolve`, { uids });
+  return res.data.payload;
+};
+
 const batchStartRecord = async (
   ids: string[],
 ): Promise<RecorderAPI["batchStartRecord"]["Resp"]> => {
@@ -174,6 +182,7 @@ const recoder = {
   getRecentRecordFolder,
   scanPkReportAnchors,
   parsePkReportAnchors,
+  resolvePkReportAnchors,
   queryStreamerDetail,
   queryRecordCalendar,
 };

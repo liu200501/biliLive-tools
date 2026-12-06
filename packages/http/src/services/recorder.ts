@@ -10,7 +10,7 @@ import {
   aggregatePkReportAnchors,
   scanPkReportAnchors as scanRecentPkReportAnchors,
 } from "@biliLive-tools/shared/recorder/pkReport.js";
-import { getAnchorProfile } from "@bililive-tools/douyin-recorder";
+import { getAnchorProfile, resolveAnchorProfiles } from "@bililive-tools/douyin-recorder";
 
 import type { RecorderAPI, ClientRecorder } from "../types/recorder.js";
 import type { PkReportAnchorHit } from "@biliLive-tools/shared/recorder/pkReport.js";
@@ -23,6 +23,10 @@ async function getRecorders(
   const recorderManager = container.resolve("recorderManager");
   let list = recorderManager.manager.recorders.map((item) => recorderToClient(item));
 
+  // 按录制配置过滤，空字符串表示默认配置
+  if (params.profileId !== undefined) {
+    list = list.filter((item) => (item.profileId || "") === params.profileId);
+  }
   if (params.platform) {
     list = list.filter((item) => item.providerId === params.platform);
   }
@@ -161,7 +165,7 @@ async function addRecorder(
   };
   // @ts-ignore
   const recorder = await recorderManager.addRecorder(config);
-  if (recorder == null) throw new Error("不可重复添加");
+  if (recorder == null) throw new Error("添加录制器失败");
   return recorderToClient(recorder);
 }
 
@@ -300,6 +304,58 @@ function parsePkReportAnchors(
   }
 
   return { anchors: filterKnownAnchors(aggregatePkReportAnchors([{ content }])) };
+}
+
+/**
+ * 按 uid 批量补全主播昵称与主页，并写回设置里的档案列表。
+ *
+ * 抖音 PK 报文只有数字 uid，这里让「扫描战报 → 一键补全」不用手工逐个查。
+ */
+async function resolvePkReportAnchors(
+  args: RecorderAPI["resolvePkReportAnchors"]["Args"],
+): Promise<RecorderAPI["resolvePkReportAnchors"]["Resp"]> {
+  const uids = [
+    ...new Set((args?.uids ?? []).map((uid) => String(uid ?? "").trim()).filter(Boolean)),
+  ];
+  if (uids.length === 0) return { anchors: [] };
+  if (uids.length > 500) throw new Error("一次最多补全 500 位主播");
+
+  const appConfig = container.resolve("appConfig");
+  if (appConfig.get("douyinAnchorLookup")?.enabled === false) {
+    throw new Error("在线补全已在设置中关闭");
+  }
+
+  await resolveAnchorProfiles(uids);
+
+  const anchors: RecorderAPI["resolvePkReportAnchors"]["Resp"]["anchors"] = [];
+  const filled: { uid: string; name?: string; homepage?: string }[] = [];
+  for (const uid of uids) {
+    const profile = getAnchorProfile(uid);
+    const name = profile?.name?.trim() || undefined;
+    const homepage = profile?.homepage?.trim() || undefined;
+    anchors.push({ uid, name, homepage });
+    // 只把查到的写进档案，查不到的留给用户手动补
+    if (name || homepage) filled.push({ uid, name, homepage });
+  }
+
+  if (filled.length > 0) {
+    const existing = appConfig.get("douyinAnchorProfiles") ?? [];
+    const byUid = new Map(existing.map((item) => [String(item?.uid ?? "").trim(), item]));
+    for (const item of filled) {
+      const previous = byUid.get(item.uid);
+      byUid.set(item.uid, {
+        uid: item.uid,
+        name: previous?.name?.trim() || item.name,
+        homepage: previous?.homepage?.trim() || item.homepage,
+      });
+    }
+    appConfig.set(
+      "douyinAnchorProfiles",
+      [...byUid.values()].filter((item) => !!item.uid?.trim()),
+    );
+  }
+
+  return { anchors };
 }
 
 async function getBiliStream(id: string) {
@@ -594,6 +650,7 @@ export default {
   getRecentRecordFolder,
   scanPkReportAnchors,
   parsePkReportAnchors,
+  resolvePkReportAnchors,
   getLiveInfo,
   batchStartRecord,
   batchStopRecord,

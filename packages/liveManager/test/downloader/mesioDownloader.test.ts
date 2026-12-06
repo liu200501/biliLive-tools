@@ -93,6 +93,7 @@ describe("mesioDownloader", () => {
         "mesio",
         "ts",
         expect.objectContaining({ onUpdateLiveInfo: mockOnUpdateLiveInfo }),
+        undefined, // anchorOptions（未传入时不转发）
       );
     });
 
@@ -107,6 +108,7 @@ describe("mesioDownloader", () => {
         "mesio",
         "m4s",
         expect.objectContaining({ onUpdateLiveInfo: mockOnUpdateLiveInfo }),
+        undefined, // anchorOptions（未传入时不转发）
       );
     });
 

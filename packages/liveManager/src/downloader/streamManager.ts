@@ -15,7 +15,7 @@ import {
 
 import type { RecorderCreateOpts } from "../recorder.js";
 import type { TrueVideoFormat } from "../index.js";
-import type { XmlStreamStats } from "../xml_stream_controller.js";
+import type { PkAnchorOptions, XmlStreamStats } from "../xml_stream_controller.js";
 
 export type GetSavePath = (data: {
   startTime: number;
@@ -40,18 +40,22 @@ export class Segment extends EventEmitter {
   disableDanma: boolean;
   videoExt: TrueVideoFormat;
   options?: { firstStartTime: number };
+  /** 主播档案补全（抖音 PK 报文只有数字 uid） */
+  anchorOptions?: PkAnchorOptions;
 
   constructor(
     getSavePath: GetSavePath,
     disableDanma: boolean,
     videoExt: TrueVideoFormat,
     options?: { firstStartTime: number },
+    anchorOptions?: PkAnchorOptions,
   ) {
     super();
     this.getSavePath = getSavePath;
     this.disableDanma = disableDanma;
     this.videoExt = videoExt;
     this.options = options;
+    this.anchorOptions = anchorOptions;
   }
 
   private getVideoFileCompletedPayload(): VideoFileCompletedPayload {
@@ -133,7 +137,10 @@ export class Segment extends EventEmitter {
     ensureFolderExist(this.outputVideoFilePath);
 
     if (!this.disableDanma) {
-      this.extraDataController = createRecordExtraDataController(`${this.outputVideoFilePath}.xml`);
+      this.extraDataController = createRecordExtraDataController(
+        `${this.outputVideoFilePath}.xml`,
+        this.anchorOptions,
+      );
     }
 
     // 支持两种格式的正则表达式
@@ -179,7 +186,6 @@ export class StreamManager extends EventEmitter {
   private callBack?: {
     onUpdateLiveInfo: () => Promise<{ title?: string; cover?: string }>;
   };
-
   constructor(
     getSavePath: GetSavePath,
     hasSegment: boolean,
@@ -189,6 +195,9 @@ export class StreamManager extends EventEmitter {
     callBack?: {
       onUpdateLiveInfo: () => Promise<{ title?: string; cover?: string }>;
     },
+    // 主播档案补全（抖音 PK 报文只有数字 uid），只在本构造函数里转发给
+    // Segment 与 extraDataController，因此无需存成字段
+    anchorOptions?: PkAnchorOptions,
   ) {
     super();
     const startTime = Date.now();
@@ -208,9 +217,15 @@ export class StreamManager extends EventEmitter {
     ensureFolderExist(recordSavePath);
 
     if (hasSegment) {
-      this.segment = new Segment(getSavePath, disableDanma, this.videoExt, {
-        firstStartTime: startTime,
-      });
+      this.segment = new Segment(
+        getSavePath,
+        disableDanma,
+        this.videoExt,
+        {
+          firstStartTime: startTime,
+        },
+        anchorOptions,
+      );
       this.segment.on("DebugLog", (data) => {
         this.emit("DebugLog", data);
       });
@@ -224,7 +239,10 @@ export class StreamManager extends EventEmitter {
       const extraDataSavePath = `${recordSavePath}.xml`;
 
       if (!disableDanma) {
-        this.extraDataController = createRecordExtraDataController(extraDataSavePath);
+        this.extraDataController = createRecordExtraDataController(
+          extraDataSavePath,
+          anchorOptions,
+        );
       }
     }
   }

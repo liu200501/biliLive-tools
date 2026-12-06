@@ -232,6 +232,7 @@ describe("FFmpegDownloader", () => {
         "ffmpeg",
         "mkv", // videoFormat
         { onUpdateLiveInfo: mockOnUpdateLiveInfo },
+        undefined, // anchorOptions（未传入时不转发）
       );
     });
 
@@ -258,6 +259,7 @@ describe("FFmpegDownloader", () => {
         "ffmpeg",
         "m4s", // videoFormat (auto-detected)
         { onUpdateLiveInfo: mockOnUpdateLiveInfo },
+        undefined, // anchorOptions（未传入时不转发）
       );
     });
   });

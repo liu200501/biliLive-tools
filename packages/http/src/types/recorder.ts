@@ -55,6 +55,8 @@ export type GetRecordersArgs = {
   status?: "recording" | "idle" | "check-error" | "title-blocked";
   name?: string;
   autoCheck?: string;
+  /** 按录制配置过滤，空字符串表示默认配置 */
+  profileId?: string;
   page?: number;
   pageSize?: number;
   sortField?: "living" | "state" | "monitorStatus" | "recordTime";
@@ -97,6 +99,8 @@ export type UpdateRecorderArgs = Pick<
   RecoderConfig,
   | "id"
   | "remarks"
+  | "savePath"
+  | "nameRule"
   | "disableAutoCheck"
   | "quality"
   | "streamPriorities"
@@ -276,6 +280,22 @@ export interface ScanPkReportAnchorsResp {
   reason?: string;
 }
 
+export interface ResolvePkReportAnchorsArgs {
+  /** 需要补全的主播 uid（抖音 PK 报文里的数字 ID） */
+  uids: string[];
+}
+
+/** 补全结果：查不到时只有 uid */
+export interface PkAnchorProfileResolved {
+  uid: string;
+  name?: string;
+  homepage?: string;
+}
+
+export interface ResolvePkReportAnchorsResp {
+  anchors: PkAnchorProfileResolved[];
+}
+
 export interface ParsePkReportAnchorsArgs {
   /** 单份战报的 Markdown 内容 */
   content: string;
@@ -342,6 +362,10 @@ export type RecorderAPI = {
   parsePkReportAnchors: {
     Args: ParsePkReportAnchorsArgs;
     Resp: ParsePkReportAnchorsResp;
+  };
+  resolvePkReportAnchors: {
+    Args: ResolvePkReportAnchorsArgs;
+    Resp: ResolvePkReportAnchorsResp;
   };
   queryStreamerDetail: {
     Args: QueryStreamerDetailArgs;

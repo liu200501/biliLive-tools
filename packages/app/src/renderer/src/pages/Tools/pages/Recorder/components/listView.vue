@@ -55,7 +55,7 @@
       </tr>
     </thead>
     <tbody>
-      <tr v-for="item in props.list" :key="item.channelId">
+      <tr v-for="item in props.list" :key="item.id">
         <td v-if="isColumnVisible('channelId')">
           <a class="link" target="_blank" :href="item.channelURL">{{ item.channelId }}</a>
         </td>

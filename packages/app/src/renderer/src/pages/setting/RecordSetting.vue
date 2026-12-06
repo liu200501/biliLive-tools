@@ -5,6 +5,18 @@
       <p>此项大部分配置不即时生效，需重新开始一个录制方可生效</p>
     </div>
 
+    <n-form-item label="配置" style="margin-top: 10px">
+      <n-select
+        v-model:value="activeProfileId"
+        :options="profileOptions"
+        style="width: 220px"
+        placeholder="录制配置"
+      />
+      <span style="margin-left: 12px; color: var(--text-color-3)">
+        切换配置后编辑的是该配置的参数，默认配置为全局配置
+      </span>
+    </n-form-item>
+
     <n-form label-placement="left" :label-width="labelWidth">
       <n-tabs type="segment" style="margin-top: 10px" class="tabs">
         <n-tab-pane
@@ -17,10 +29,10 @@
             <template #label>
               <span class="inline-flex"> 保存文件夹 </span>
             </template>
-            <n-input v-model:value="config.recorder.savePath" placeholder="请选择要保存的文件夹" />
-            <n-icon style="margin-left: 10px" size="26" class="pointer" @click="selectFolder">
-              <FolderOpenOutline />
-            </n-icon>
+            <n-input
+              v-model:value="recorderConfig.savePath"
+              placeholder="请输入保存文件夹路径，如 D:\录播"
+            />
           </n-form-item>
           <n-form-item>
             <template #label>
@@ -29,7 +41,7 @@
             <n-input
               ref="titleInput"
               :disabled="!allowEdit"
-              v-model:value="config.recorder.nameRule"
+              v-model:value="recorderConfig.nameRule"
               placeholder="请输入文件命名规则"
               clearable
               spellcheck="false"
@@ -55,7 +67,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.checkInterval"
+              v-model:value="recorderConfig.checkInterval"
               min="10"
               step="10"
               style="width: 220px"
@@ -71,7 +83,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.maxThreadCount"
+              v-model:value="recorderConfig.maxThreadCount"
               min="1"
               max="10"
               step="1"
@@ -84,7 +96,7 @@
               <Tip :tip="textInfo.common.waitTime.tip" :text="textInfo.common.waitTime.text"></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.waitTime"
+              v-model:value="recorderConfig.waitTime"
               min="0"
               step="1"
               style="width: 220px"
@@ -99,14 +111,14 @@
                 text="分段"
               ></Tip>
             </template>
-            <n-input v-model:value="config.recorder.segment" placeholder="请输入分段参数" />
+            <n-input v-model:value="recorderConfig.segment" placeholder="请输入分段参数" />
           </n-form-item>
 
           <n-form-item>
             <template #label>
               <span> 保存封面 </span>
             </template>
-            <n-switch v-model:value="config.recorder.saveCover" />
+            <n-switch v-model:value="recorderConfig.saveCover" />
           </n-form-item>
           <n-form-item>
             <template #label>
@@ -115,14 +127,14 @@
                 :tip="textInfo.common.convert2Mp4.tip"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.convert2Mp4" />
+            <n-switch v-model:value="recorderConfig.convert2Mp4" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip :text="textInfo.common.format.text" :tip="textInfo.common.format.tip"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.videoFormat"
+              v-model:value="recorderConfig.videoFormat"
               :options="videoFormatOptions"
               style="width: 220px"
             />
@@ -135,7 +147,7 @@
               ></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.recorderType"
+              v-model:value="recorderConfig.recorderType"
               :options="recorderTypeOptions"
               style="width: 220px"
             />
@@ -147,7 +159,7 @@
                 :text="textInfo.douyu.qualityRetry.text"
               ></Tip>
             </template>
-            <n-input-number v-model:value="config.recorder.qualityRetry" min="-1" step="1">
+            <n-input-number v-model:value="recorderConfig.qualityRetry" min="-1" step="1">
             </n-input-number>
           </n-form-item>
           <n-form-item>
@@ -158,14 +170,14 @@
                 text="录制结束立即重试"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.recordRetryImmediately" />
+            <n-switch v-model:value="recorderConfig.recordRetryImmediately" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip tip="如果你遇到特定直播间的录制问题，请打开此开关" text="调试模式"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.debugLevel"
+              v-model:value="recorderConfig.debugLevel"
               :options="recorderDebugLevelOptions"
               style="width: 220px"
             />
@@ -177,31 +189,31 @@
               <span class="inline-flex"> 弹幕录制 </span>
             </template>
             <n-switch
-              v-model:value="config.recorder.disableProvideCommentsWhenRecording"
+              v-model:value="recorderConfig.disableProvideCommentsWhenRecording"
               :checked-value="false"
               :unchecked-value="true"
             />
           </n-form-item>
-          <n-form-item v-if="!config.recorder.disableProvideCommentsWhenRecording">
+          <n-form-item v-if="!recorderConfig.disableProvideCommentsWhenRecording">
             <template #label>
               <span class="inline-flex"> 保存礼物 </span>
             </template>
-            <n-switch v-model:value="config.recorder.saveGiftDanma" />
+            <n-switch v-model:value="recorderConfig.saveGiftDanma" />
           </n-form-item>
-          <n-form-item v-if="!config.recorder.disableProvideCommentsWhenRecording">
+          <n-form-item v-if="!recorderConfig.disableProvideCommentsWhenRecording">
             <template #label>
               <Tip
                 text="保存 PK 数据"
                 tip="录制 PK 开始/结束状态与比分数据（B站为 PK 状态，抖音为 PK 事件与比分），关闭后不再记录 PK 数据"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.savePkDanma" />
+            <n-switch v-model:value="recorderConfig.savePkDanma" />
           </n-form-item>
-          <n-form-item v-if="!config.recorder.disableProvideCommentsWhenRecording">
+          <n-form-item v-if="!recorderConfig.disableProvideCommentsWhenRecording">
             <template #label>
               <span class="inline-flex"> 高能弹幕(SC) </span>
             </template>
-            <n-switch v-model:value="config.recorder.saveSCDanma" />
+            <n-switch v-model:value="recorderConfig.saveSCDanma" />
           </n-form-item>
           <n-form-item>
             <template #label>
@@ -210,16 +222,16 @@
                 tip="使用服务端返回的弹幕时间戳而非本地收到的时间戳，用于处理某些主播的弹幕时间戳不准确的问题"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.useServerTimestamp" />
+            <n-switch v-model:value="recorderConfig.useServerTimestamp" />
           </n-form-item>
-          <n-form-item v-if="!config.recorder.disableProvideCommentsWhenRecording">
+          <n-form-item v-if="!recorderConfig.disableProvideCommentsWhenRecording">
             <template #label>
               <Tip
                 text="弹幕统计入库"
                 tip="录制结束后，将弹幕时间分布保存到数据库，供录制历史和主播详情展示"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.saveDanmaStats2DB" />
+            <n-switch v-model:value="recorderConfig.saveDanmaStats2DB" />
           </n-form-item>
         </n-tab-pane>
         <n-tab-pane class="tab-pane" name="bilibili" tab="B站" display-directive="show:lazy">
@@ -228,7 +240,7 @@
               <Tip :text="textInfo.bili.uid.text">{{ textInfo.bili.uid.tip }}</Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.bilibili.uid"
+              v-model:value="recorderConfig.bilibili.uid"
               :options="userList"
               label-field="name"
               value-field="uid"
@@ -243,7 +255,7 @@
               <Tip :text="textInfo.bili.quality.text" :tip="textInfo.bili.quality.tip"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.bilibili.quality"
+              v-model:value="recorderConfig.bilibili.quality"
               :options="biliQualityOptions"
             />
           </n-form-item>
@@ -252,7 +264,7 @@
               <Tip :text="textInfo.bili.formatName.text" :tip="textInfo.bili.formatName.tip"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.bilibili.formatName"
+              v-model:value="recorderConfig.bilibili.formatName"
               :options="biliStreamFormatOptions"
             />
           </n-form-item>
@@ -261,25 +273,25 @@
               <Tip :text="textInfo.bili.codecName.text" :tip="textInfo.bili.codecName.tip"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.bilibili.codecName"
+              v-model:value="recorderConfig.bilibili.codecName"
               :options="biliStreamCodecOptions"
             />
           </n-form-item>
-          <n-form-item v-if="config.recorder.bilibili.formatName !== 'flv_only'">
+          <n-form-item v-if="recorderConfig.bilibili.formatName !== 'flv_only'">
             <template #label>
               <Tip
                 :tip="textInfo.bili.useM3U8Proxy.tip"
                 :text="textInfo.bili.useM3U8Proxy.text"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.bilibili.useM3U8Proxy" />
+            <n-switch v-model:value="recorderConfig.bilibili.useM3U8Proxy" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip :tip="textInfo.bili.customHost.tip" :text="textInfo.bili.customHost.text"></Tip>
             </template>
             <n-input
-              v-model:value="config.recorder.bilibili.customHost"
+              v-model:value="recorderConfig.bilibili.customHost"
               placeholder="例如：cn-jsyz-ct-03-32.bilivideo.com"
               clearable
             />
@@ -291,7 +303,7 @@
                 :tip="textInfo.bili.segmentOnTitleChange.tip"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.bilibili.segmentOnTitleChange" />
+            <n-switch v-model:value="recorderConfig.bilibili.segmentOnTitleChange" />
           </n-form-item>
           <n-form-item>
             <template #label>
@@ -300,7 +312,7 @@
                 text="批量查询接口"
               ></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.bilibili.useBatchQuery" />
+            <n-switch v-model:value="recorderConfig.bilibili.useBatchQuery" />
           </n-form-item>
           <div class="divider"></div>
           <n-form-item>
@@ -311,7 +323,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.bilibili.checkInterval"
+              v-model:value="recorderConfig.bilibili.checkInterval"
               min="10"
               step="10"
               style="width: 220px"
@@ -328,7 +340,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.bilibili.maxThreadCount"
+              v-model:value="recorderConfig.bilibili.maxThreadCount"
               min="1"
               max="10"
               step="1"
@@ -342,7 +354,7 @@
               <Tip :text="textInfo.common.waitTime.text" :tip="textInfo.common.waitTime.tip"></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.bilibili.waitTime"
+              v-model:value="recorderConfig.bilibili.waitTime"
               min="0"
               step="1"
               style="width: 220px"
@@ -361,7 +373,7 @@
               ></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.douyu.uid"
+              v-model:value="recorderConfig.douyu.uid"
               :options="douyuUserList"
               label-field="name"
               value-field="uid"
@@ -376,29 +388,26 @@
             <template #label>
               <Tip :text="textInfo.douyu.quality.text" :tip="textInfo.douyu.quality.tip"></Tip>
             </template>
-            <n-select
-              v-model:value="config.recorder.douyu.quality"
-              :options="douyuQualityOptions"
-            />
+            <n-select v-model:value="recorderConfig.douyu.quality" :options="douyuQualityOptions" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip text="线路" tip="如果设置的不存在，会采用默认"></Tip>
             </template>
-            <n-select v-model:value="config.recorder.douyu.source" :options="douyuSourceOptions" />
+            <n-select v-model:value="recorderConfig.douyu.source" :options="douyuSourceOptions" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip :text="textInfo.douyu.api.text" :tip="textInfo.douyu.api.tip"></Tip>
             </template>
-            <n-select v-model:value="config.recorder.douyu.api" :options="douyuApiTypeOptions" />
+            <n-select v-model:value="recorderConfig.douyu.api" :options="douyuApiTypeOptions" />
           </n-form-item>
-          <n-form-item v-if="config.recorder.douyu.api !== 'oldAPI'">
+          <n-form-item v-if="recorderConfig.douyu.api !== 'oldAPI'">
             <template #label>
               <Tip :text="textInfo.douyu.codecName.text" :tip="textInfo.douyu.codecName.tip"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.douyu.codecName"
+              v-model:value="recorderConfig.douyu.codecName"
               :options="douyuStreamCodecOptions"
             />
           </n-form-item>
@@ -412,7 +421,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.douyu.checkInterval"
+              v-model:value="recorderConfig.douyu.checkInterval"
               min="10"
               step="10"
               style="width: 220px"
@@ -429,7 +438,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.douyu.maxThreadCount"
+              v-model:value="recorderConfig.douyu.maxThreadCount"
               min="1"
               max="10"
               step="1"
@@ -443,7 +452,7 @@
               <Tip :text="textInfo.common.waitTime.text" :tip="textInfo.common.waitTime.tip"></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.douyu.waitTime"
+              v-model:value="recorderConfig.douyu.waitTime"
               min="0"
               step="1"
               style="width: 220px"
@@ -458,14 +467,14 @@
             <template #label>
               <Tip :text="textInfo.huya.quality.text" :tip="textInfo.huya.quality.tip"></Tip>
             </template>
-            <n-select v-model:value="config.recorder.huya.quality" :options="huyaQualityOptions" />
+            <n-select v-model:value="recorderConfig.huya.quality" :options="huyaQualityOptions" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip :text="textInfo.huya.formatName.text" :tip="textInfo.huya.formatName.tip"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.huya.formatName"
+              v-model:value="recorderConfig.huya.formatName"
               :options="douyinStreamFormatOptions"
             />
           </n-form-item>
@@ -473,13 +482,13 @@
             <template #label>
               <Tip text="线路"></Tip>
             </template>
-            <n-select v-model:value="config.recorder.huya.source" :options="huyaSourceOptions" />
+            <n-select v-model:value="recorderConfig.huya.source" :options="huyaSourceOptions" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip :text="textInfo.huya.api.text" :tip="textInfo.huya.api.tip"></Tip>
             </template>
-            <n-select v-model:value="config.recorder.huya.api" :options="huyaApiTypeOptions" />
+            <n-select v-model:value="recorderConfig.huya.api" :options="huyaApiTypeOptions" />
           </n-form-item>
 
           <div class="divider"></div>
@@ -491,7 +500,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.huya.checkInterval"
+              v-model:value="recorderConfig.huya.checkInterval"
               min="10"
               step="10"
               style="width: 220px"
@@ -508,7 +517,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.huya.maxThreadCount"
+              v-model:value="recorderConfig.huya.maxThreadCount"
               min="1"
               max="10"
               step="1"
@@ -522,7 +531,7 @@
               <Tip :text="textInfo.common.waitTime.text" :tip="textInfo.common.waitTime.tip"></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.huya.waitTime"
+              v-model:value="recorderConfig.huya.waitTime"
               min="0"
               step="1"
               style="width: 220px"
@@ -538,7 +547,7 @@
               <Tip :text="textInfo.douyin.quality.text" :tip="textInfo.douyin.quality.tip"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.douyin.quality"
+              v-model:value="recorderConfig.douyin.quality"
               :options="douyinQualityOptions"
             />
           </n-form-item>
@@ -550,7 +559,7 @@
               ></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.douyin.formatName"
+              v-model:value="recorderConfig.douyin.formatName"
               :options="douyinStreamFormatOptions"
             />
           </n-form-item>
@@ -558,14 +567,14 @@
             <template #label>
               <Tip :text="textInfo.douyin.api.text" :tip="textInfo.douyin.api.tip"></Tip>
             </template>
-            <n-select v-model:value="config.recorder.douyin.api" :options="douyinApiTypeOptions" />
+            <n-select v-model:value="recorderConfig.douyin.api" :options="douyinApiTypeOptions" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip text="Cookie" tip="使用mobile接口时Cookie不会被应用"></Tip>
             </template>
             <n-input
-              v-model:value="config.recorder.douyin.cookie"
+              v-model:value="recorderConfig.douyin.cookie"
               type="password"
               show-password-on="click"
             />
@@ -586,7 +595,7 @@
               ></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.douyin.cookieMode"
+              v-model:value="recorderConfig.douyin.cookieMode"
               :options="douyinCookieModeOptions"
             />
           </n-form-item>
@@ -594,7 +603,7 @@
             <template #label>
               <Tip text="双屏直播流" tip="开启后如果是双屏直播，那么就使用拼接的流"></Tip>
             </template>
-            <n-switch v-model:value="config.recorder.douyin.doubleScreen" />
+            <n-switch v-model:value="recorderConfig.douyin.doubleScreen" />
           </n-form-item>
 
           <div class="divider"></div>
@@ -606,7 +615,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.douyin.checkInterval"
+              v-model:value="recorderConfig.douyin.checkInterval"
               min="10"
               step="10"
               style="width: 220px"
@@ -623,7 +632,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.douyin.maxThreadCount"
+              v-model:value="recorderConfig.douyin.maxThreadCount"
               min="1"
               max="10"
               step="1"
@@ -637,7 +646,7 @@
               <Tip :text="textInfo.common.waitTime.text" :tip="textInfo.common.waitTime.tip"></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.douyin.waitTime"
+              v-model:value="recorderConfig.douyin.waitTime"
               min="0"
               step="1"
               style="width: 220px"
@@ -656,8 +665,8 @@
                 查询昵称与主页（可关闭「在线补全昵称」）。
                 查不到的（接口失败、或主播注销）可以在这里手动补充，保存后立即生效（无需重启）。<br />
                 懒得一个个找 uid 时，可以从战报里批量导入：扫描只读取录制目录下最近 N 天的
-                <code>.pk.md</code> 并提取其中的主播 uid，不会上传任何内容；导入后只需补昵称。 只有
-                uid、没有昵称和主页的行不会生效。</span
+                <code>.pk.md</code> 并提取其中的主播 uid，不会上传任何内容；导入后会自动查一遍昵称，
+                再点「一键补全昵称」可以重试。只有 uid、没有昵称和主页的行不会生效。</span
               >
             </div>
             <div class="anchor-toolbar">
@@ -692,6 +701,16 @@
                 <n-button size="small" :loading="parsing" @click="importSingleReport"
                   >导入单场战报</n-button
                 >
+                <n-button
+                  size="small"
+                  type="primary"
+                  secondary
+                  :disabled="!anchorLookupEnabled || pendingAnchorUids.length === 0"
+                  :loading="resolving"
+                  @click="resolveAnchors()"
+                >
+                  一键补全昵称
+                </n-button>
               </div>
             </div>
             <div v-if="importHint" class="anchor-hint">{{ importHint }}</div>
@@ -745,6 +764,29 @@
             <div v-if="invalidAnchorCount > 0" class="anchor-error">
               有 {{ invalidAnchorCount }} 行缺少 uid，保存后会被忽略。
             </div>
+            <div v-if="autoAnchorProfiles.length > 0" class="anchor-auto">
+              <div class="anchor-auto-head">
+                <span
+                  >在线补全已经自动识别
+                  {{ autoAnchorProfiles.length }} 位主播，战报里会直接用这些昵称，无需再登记。</span
+                >
+                <n-button size="tiny" secondary @click="promoteAutoAnchors"
+                  >全部转为手动档案</n-button
+                >
+              </div>
+              <div class="anchor-auto-list">
+                <span
+                  v-for="item in autoAnchorProfiles.slice(0, 12)"
+                  :key="item.uid"
+                  class="anchor-auto-item"
+                >
+                  {{ item.name || item.uid }}
+                </span>
+                <span v-if="autoAnchorProfiles.length > 12" class="anchor-auto-item"
+                  >等 {{ autoAnchorProfiles.length }} 位</span
+                >
+              </div>
+            </div>
           </div>
         </n-tab-pane>
         <n-tab-pane class="tab-pane" name="xhs" tab="小红书" display-directive="show:lazy">
@@ -754,7 +796,7 @@
               <Tip text="Cookie" tip="用于自动监听"></Tip>
             </template>
             <n-input
-              v-model:value="config.recorder.xhs.cookie"
+              v-model:value="recorderConfig.xhs.cookie"
               type="password"
               show-password-on="click"
             />
@@ -777,7 +819,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.xhs.checkInterval"
+              v-model:value="recorderConfig.xhs.checkInterval"
               min="10"
               step="10"
               style="width: 220px"
@@ -794,7 +836,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.xhs.maxThreadCount"
+              v-model:value="recorderConfig.xhs.maxThreadCount"
               min="1"
               max="10"
               step="1"
@@ -808,7 +850,7 @@
               <Tip :text="textInfo.common.waitTime.text" :tip="textInfo.common.waitTime.tip"></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.xhs.waitTime"
+              v-model:value="recorderConfig.xhs.waitTime"
               min="0"
               step="1"
               style="width: 220px"
@@ -824,7 +866,7 @@
               <Tip text="画质" tip="使用 TikTok 原生画质标识选择直播流"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.tiktok.quality"
+              v-model:value="recorderConfig.tiktok.quality"
               :options="tiktokQualityOptions"
             />
           </n-form-item>
@@ -833,7 +875,7 @@
               <Tip text="流格式" tip="默认优先 FLV，其次 HLS"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.tiktok.formatName"
+              v-model:value="recorderConfig.tiktok.formatName"
               :options="douyinStreamFormatOptions"
             />
           </n-form-item>
@@ -842,7 +884,7 @@
               <Tip text="流编码" tip="自动模式默认使用 AVC，也可优先或强制使用 HEVC"></Tip>
             </template>
             <n-select
-              v-model:value="config.recorder.tiktok.codecName"
+              v-model:value="recorderConfig.tiktok.codecName"
               :options="biliStreamCodecOptions"
             />
           </n-form-item>
@@ -850,14 +892,14 @@
             <template #label>
               <Tip text="请求接口" tip="随机模式会在 web 接口和直播 html 解析之间随机选择"></Tip>
             </template>
-            <n-select v-model:value="config.recorder.tiktok.api" :options="tiktokApiTypeOptions" />
+            <n-select v-model:value="recorderConfig.tiktok.api" :options="tiktokApiTypeOptions" />
           </n-form-item>
           <n-form-item>
             <template #label>
               <Tip text="Cookie" tip="遇到年龄限制或风控时可填写 TikTok Cookie"></Tip>
             </template>
             <n-input
-              v-model:value="config.recorder.tiktok.cookie"
+              v-model:value="recorderConfig.tiktok.cookie"
               type="password"
               show-password-on="click"
             />
@@ -867,7 +909,7 @@
               <Tip text="代理" tip="用于请求和直播流录制，支持http代理"></Tip>
             </template>
             <n-input
-              v-model:value="config.recorder.tiktok.proxy"
+              v-model:value="recorderConfig.tiktok.proxy"
               placeholder="例如：http://127.0.0.1:7890"
               clearable
             />
@@ -882,7 +924,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.tiktok.checkInterval"
+              v-model:value="recorderConfig.tiktok.checkInterval"
               min="10"
               step="10"
               style="width: 220px"
@@ -899,7 +941,7 @@
               ></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.tiktok.maxThreadCount"
+              v-model:value="recorderConfig.tiktok.maxThreadCount"
               min="1"
               max="10"
               step="1"
@@ -912,7 +954,7 @@
               <Tip :text="textInfo.common.waitTime.text" :tip="textInfo.common.waitTime.tip"></Tip>
             </template>
             <n-input-number
-              v-model:value="config.recorder.tiktok.waitTime"
+              v-model:value="recorderConfig.tiktok.waitTime"
               min="0"
               step="1"
               style="width: 220px"
@@ -928,11 +970,10 @@
 </template>
 
 <script setup lang="ts">
-import { FolderOpenOutline, AddOutline, TrashOutline } from "@vicons/ionicons5";
-import { useFileDialog, templateRef } from "@vueuse/core";
+import { AddOutline, TrashOutline } from "@vicons/ionicons5";
+import { useFileDialog, templateRef, useStorage } from "@vueuse/core";
 import { useBreakpoints } from "@renderer/hooks";
 import { recoderApi } from "@renderer/apis";
-import { showDirectoryDialog } from "@renderer/utils/fileSystem";
 import { useUserInfoStore, useDouyuUserStore } from "@renderer/stores";
 import { useConfirm } from "@renderer/hooks";
 import {
@@ -963,6 +1004,25 @@ import type { AppConfig, DouyinAnchorProfile } from "@biliLive-tools/types";
 const config = defineModel<AppConfig>("data", {
   default: () => {},
 });
+/** 当前正在编辑的录制配置 id，空字符串表示默认配置 */
+const activeProfileId = useStorage<string>("recorder-setting-profile", "");
+
+const profileOptions = computed(() => [
+  { label: "默认配置", value: "" },
+  ...(config.value.recorderProfiles ?? []).map((profile) => ({
+    label: profile.name,
+    value: profile.id,
+  })),
+]);
+
+/** 当前编辑的录制参数，随配置切换 */
+const recorderConfig = computed<AppConfig["recorder"]>(() => {
+  if (!activeProfileId.value) return config.value.recorder;
+  return (
+    (config.value.recorderProfiles ?? []).find((p) => p.id === activeProfileId.value)?.config ??
+    config.value.recorder
+  );
+});
 const emit = defineEmits<{
   (event: "login", platform: "bilibili" | "douyu"): void;
 }>();
@@ -974,15 +1034,6 @@ const labelWidth = computed(() => {
 const { userList } = storeToRefs(useUserInfoStore());
 const { userList: douyuUserList } = storeToRefs(useDouyuUserStore());
 const isWeb = computed(() => window.isWeb);
-
-const selectFolder = async () => {
-  let file: string | undefined = await showDirectoryDialog({
-    defaultPath: config.value.recorder.savePath,
-  });
-
-  if (!file) return;
-  config.value.recorder.savePath = file;
-};
 
 // 抖音 PK 主播档案：uid → 昵称/主页，用于补全 PK 报文里缺失的对手信息
 const anchorProfiles = computed<DouyinAnchorProfile[]>({
@@ -1066,7 +1117,35 @@ const anchorImportDays = computed({
 
 const scanning = ref(false);
 const parsing = ref(false);
+const resolving = ref(false);
 const importHint = ref("");
+
+/** 还有 uid 但昵称或主页缺一项的行，可以在线补齐（已填的内容不会被覆盖） */
+const pendingAnchorUids = computed(() =>
+  anchorProfiles.value
+    .filter((item) => !!item.uid?.trim() && (!item.name?.trim() || !item.homepage?.trim()))
+    .map((item) => item.uid.trim()),
+);
+
+/** 在线补全已识别的档案（来自配置缓存），只读展示，可一键转成手动档案 */
+const autoAnchorProfiles = computed<DouyinAnchorProfile[]>(() => {
+  const listed = new Set(anchorProfiles.value.map((item) => item.uid?.trim() ?? ""));
+  return Object.entries(config.value.douyinAnchorLookup?.cache ?? {})
+    .map(([uid, entry]) => ({
+      uid,
+      name: entry?.name?.trim() || undefined,
+      homepage: entry?.homepage?.trim() || undefined,
+    }))
+    .filter((item) => !!item.uid && !listed.has(item.uid));
+});
+
+/** 把在线补全的结果搬进手动档案，方便编辑或长期保留 */
+const promoteAutoAnchors = () => {
+  const items = autoAnchorProfiles.value;
+  if (items.length === 0) return;
+  anchorProfiles.value = [...anchorProfiles.value, ...items];
+  importHint.value = `已把 ${items.length} 位主播转为手动档案，确认后记得保存。`;
+};
 
 /** 把导入结果合并进编辑区，已有 uid 不重复添加 */
 const mergeImportedAnchors = (hits: { uid: string }[], source: string) => {
@@ -1084,6 +1163,10 @@ const mergeImportedAnchors = (hits: { uid: string }[], source: string) => {
   if (added.length > 0) {
     anchorProfiles.value = [...anchorProfiles.value, ...added];
     importHint.value = `${source}：新增 ${added.length} 位待命名主播，填好昵称后保存即可。`;
+    // 导入后顺手按 uid 查一遍，能查到的就不用再手填
+    if (anchorLookupEnabled.value) {
+      void resolveAnchors(`${source}：新增 ${added.length} 位，`);
+    }
   } else {
     importHint.value = `${source}：没有发现新的未识别主播。`;
   }
@@ -1103,6 +1186,41 @@ const scanRecentReports = async () => {
     importHint.value = `扫描失败：${error instanceof Error ? error.message : String(error)}`;
   } finally {
     scanning.value = false;
+  }
+};
+
+/**
+ * 按 uid 批量查询昵称与主页；后端会把结果写回配置，这里同步刷新编辑区。
+ *
+ * prefix 用于导入后自动补全时保留「新增 N 位」的提示前缀。
+ */
+const resolveAnchors = async (prefix = "") => {
+  const uids = pendingAnchorUids.value;
+  if (uids.length === 0) return;
+
+  resolving.value = true;
+  if (!prefix) importHint.value = "";
+  try {
+    const result = await recoderApi.resolvePkReportAnchors(uids);
+    const byUid = new Map(result.anchors.map((item) => [item.uid, item]));
+    let filled = 0;
+    for (const item of anchorProfiles.value) {
+      const matched = byUid.get(item.uid?.trim() ?? "");
+      if (!matched) continue;
+      if (!item.name?.trim() && matched.name) item.name = matched.name;
+      if (!item.homepage?.trim() && matched.homepage) item.homepage = matched.homepage;
+      if (matched.name || matched.homepage) filled += 1;
+    }
+
+    if (filled > 0) {
+      importHint.value = `${prefix}自动补全 ${filled} 位主播，确认后记得保存。`;
+    } else {
+      importHint.value = `${prefix}没查到昵称（接口不可用或主播已注销），可以手动填写。`;
+    }
+  } catch (error) {
+    importHint.value = `补全失败：${error instanceof Error ? error.message : String(error)}`;
+  } finally {
+    resolving.value = false;
   }
 };
 
@@ -1194,16 +1312,16 @@ const setTitleVar = async (value: string) => {
   const input = titleInput.value?.inputElRef;
   if (input) {
     // 获取input光标位置
-    const start = input.selectionStart ?? config.value.recorder.nameRule.length;
-    const end = input.selectionEnd ?? config.value.recorder.nameRule.length;
-    const oldValue = config.value.recorder.nameRule;
-    config.value.recorder.nameRule = oldValue.slice(0, start) + value + oldValue.slice(end);
+    const start = input.selectionStart ?? recorderConfig.value.nameRule.length;
+    const end = input.selectionEnd ?? recorderConfig.value.nameRule.length;
+    const oldValue = recorderConfig.value.nameRule;
+    recorderConfig.value.nameRule = oldValue.slice(0, start) + value + oldValue.slice(end);
     // 设置光标位置
     input.focus();
     await nextTick();
     input.setSelectionRange(start + value.length, start + value.length);
   } else {
-    config.value.recorder.nameRule += value;
+    recorderConfig.value.nameRule += value;
   }
 };
 
@@ -1221,14 +1339,14 @@ watch(allowEdit, async (val) => {
 });
 
 const handleNameRuleBlur = async () => {
-  if (config.value.recorder.nameRule.includes(":")) {
+  if (recorderConfig.value.nameRule.includes(":")) {
     const [status] = await confirm.warning({
       content: "你的文件命名规则中可能包含了冒号(:)，该符合无法作为文件名，是否替换为空格？",
     });
     if (!status) {
       return;
     }
-    config.value.recorder.nameRule = config.value.recorder.nameRule.replaceAll(":", " ");
+    recorderConfig.value.nameRule = recorderConfig.value.nameRule.replaceAll(":", " ");
   }
 };
 
@@ -1257,7 +1375,7 @@ const xhsLogin = async () => {
   if (!status) return;
 
   const cookie = await window.api.cookie.xhsLogin();
-  config.value.recorder.xhs.cookie = cookie;
+  recorderConfig.value.xhs.cookie = cookie;
 };
 
 const douyinLogin = async () => {
@@ -1265,7 +1383,7 @@ const douyinLogin = async () => {
   if (!status) return;
 
   const cookie = await window.api.cookie.douyinLogin();
-  config.value.recorder.douyin.cookie = cookie;
+  recorderConfig.value.douyin.cookie = cookie;
 };
 </script>
 
@@ -1378,5 +1496,32 @@ h3 {
 .anchor-error {
   font-size: 12px;
   color: #d03050;
+}
+.anchor-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px dashed var(--border-color, #e0e0e6);
+  font-size: 12px;
+  color: var(--text-color-2, #666);
+}
+.anchor-auto-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.anchor-auto-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.anchor-auto-item {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--bg-hover, #f5f7fa);
+  color: var(--text-color-2, #666);
 }
 </style>

@@ -301,7 +301,7 @@ export function createRecorderManager<
             getSavePath(data) {
               return genSavePathFromRule(manager, recorder, data);
             },
-            banLiveId: tempBanObj[recorder.channelId],
+            banLiveId: tempBanObj[recorder.id],
             streamRetryHint: getStreamRetryHint(recorder),
           });
         }
@@ -343,7 +343,7 @@ export function createRecorderManager<
       const recorder = needCheckRecorders.shift();
       if (recorder == null) return;
 
-      const banLiveId = tempBanObj[recorder.channelId];
+      const banLiveId = tempBanObj[recorder.id];
       await recorder.checkLiveStatusAndRecord({
         getSavePath(data) {
           return genSavePathFromRule(manager, recorder, data);
@@ -372,7 +372,7 @@ export function createRecorderManager<
     await Promise.all(threads);
   };
 
-  // 用于记录暂时被 ban 掉的直播间
+  // 用于记录暂时被 ban 掉的直播间，key 为 recorder.id，避免同房间多录制器互相影响
   const tempBanObj: Record<string, string> = {};
 
   // 用于是否触发LiveStart事件，不要重复触发
@@ -585,7 +585,7 @@ export function createRecorderManager<
       recorder.recordHandle?.stop("remove recorder");
       this.recorders.splice(idx, 1);
 
-      delete tempBanObj[recorder.channelId];
+      delete tempBanObj[recorder.id];
       // 清理该房间的 liveStart/chargeLive 去重标记，否则删除后重新添加同一场直播不会再次推送通知
       const keyPrefix = `${recorder.channelId}-`;
       Object.keys(liveStartObj).forEach((k) => {
@@ -619,7 +619,7 @@ export function createRecorderManager<
         isManualStart: true,
         streamRetryHint: getStreamRetryHint(recorder),
       });
-      delete tempBanObj[recorder.channelId];
+      delete tempBanObj[recorder.id];
       recorder.tempStopIntervalCheck = false;
       return recorder;
     },
@@ -631,7 +631,7 @@ export function createRecorderManager<
 
       await recorder.recordHandle.stop("manual stop");
       if (liveId) {
-        tempBanObj[recorder.channelId] = liveId;
+        tempBanObj[recorder.id] = liveId;
         recorder.tempStopIntervalCheck = true;
       }
       return recorder;
@@ -804,7 +804,18 @@ export function genSavePathFromRule<
     replaceFourByteUnicode,
   };
 
-  let savePathRule = manager.savePathRule;
+  // 录制器可覆盖保存路径/命名规则，支持同一房间多录制器录制到不同目录
+  const recorderSavePath = recorder.savePath?.trim();
+  const recorderNameRule = recorder.nameRule?.trim();
+  let savePathRule: string;
+  if (recorderSavePath || recorderNameRule) {
+    const baseSavePath = recorderSavePath || path.dirname(manager.savePathRule);
+    const nameRule = recorderNameRule || path.basename(manager.savePathRule);
+    savePathRule = path.join(baseSavePath, nameRule);
+  } else {
+    savePathRule = manager.savePathRule;
+  }
+
   if (extData?.extraMs) {
     savePathRule += "_{ms}";
   }

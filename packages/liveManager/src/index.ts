@@ -38,6 +38,8 @@ export function defaultToJSON<E extends AnyObject>(
       "id",
       "channelId",
       "remarks",
+      "savePath",
+      "nameRule",
       "disableAutoCheck",
       "quality",
       "streamPriorities",

@@ -295,7 +295,10 @@ router.post("/add", async (ctx) => {
     (ctx.request.body ?? {}) as RecorderAPI["addRecorder"]["Args"],
     "providerId",
     "channelId",
+    "profileId",
     "remarks",
+    "savePath",
+    "nameRule",
     "disableAutoCheck",
     "quality",
     "streamPriorities",
@@ -360,6 +363,15 @@ router.post("/pk/anchors/parse", (ctx) => {
 });
 
 /**
+ * 按 uid 批量补全主播昵称与主页，并写回设置里的 PK 主播档案
+ * @route POST /recorder/pk/anchors/resolve
+ */
+router.post("/pk/anchors/resolve", async (ctx) => {
+  const args = (ctx.request.body ?? {}) as RecorderAPI["resolvePkReportAnchors"]["Args"];
+  ctx.body = { payload: await recorderService.resolvePkReportAnchors(args) };
+});
+
+/**
  * 获取直播间配置信息
  * @route GET /recorder/:recorderId
  * @param recorderId 直播间ID
@@ -390,6 +402,8 @@ router.put("/:id", (ctx) => {
   const patch = pick(
     ctx.request.body as Omit<RecorderAPI["updateRecorder"]["Args"], "id">,
     "remarks",
+    "savePath",
+    "nameRule",
     "disableAutoCheck",
     "quality",
     "streamPriorities",

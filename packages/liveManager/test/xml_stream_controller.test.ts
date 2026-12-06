@@ -459,6 +459,77 @@ describe("createRecordExtraDataController", () => {
     expect(md).toContain("`111`");
   });
 
+  it("should fill in anchor names resolved after the pk message", async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "xml-stream-controller-"));
+    tempDirs.push(tempDir);
+
+    // 模拟录制过程中才查到的档案：报文里只有 uid
+    const profiles = new Map<string, { name?: string; homepage?: string }>();
+    const asked: string[][] = [];
+    const controller = createRecordExtraDataController(path.join(tempDir, "record.xml"), {
+      resolveAnchor: (uid) => profiles.get(uid),
+      ensureAnchor: async (uids) => {
+        asked.push(uids);
+        profiles.set("222", { name: "路鹿", homepage: "https://www.douyin.com/user/sec-222" });
+      },
+    });
+
+    const start = controller.data.meta.recordStartTimestamp;
+    controller.addMessage({
+      type: "douyin_pk",
+      timestamp: start,
+      event: "finish",
+      battleId: "battle-1",
+      duration: 300,
+      elapsed: 300,
+      myScore: "2564",
+      myScoreText: "2564",
+      myRank: 1,
+      myName: "天绮一也",
+      opponents: [{ anchorId: "222", label: "对手1", score: "74568", scoreText: "7.4万", rank: 2 }],
+    });
+
+    await controller.flush();
+
+    // 结束时先按报文里的 uid 补一次，再重新生成战报
+    expect(asked).toEqual([["222"]]);
+    const md = await fs.readFile(path.join(tempDir, "record.pk.md"), "utf-8");
+    expect(md).toContain("[路鹿](https://www.douyin.com/user/sec-222)");
+    expect(md).toContain("`222`");
+  });
+
+  it("should still write the pk report when anchor lookup fails or hangs", async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "xml-stream-controller-"));
+    tempDirs.push(tempDir);
+
+    const controller = createRecordExtraDataController(path.join(tempDir, "record.xml"), {
+      resolveAnchor: () => undefined,
+      ensureAnchor: () => new Promise<void>(() => {}),
+      ensureTimeoutMs: 10,
+    });
+
+    const start = controller.data.meta.recordStartTimestamp;
+    controller.addMessage({
+      type: "douyin_pk",
+      timestamp: start,
+      event: "finish",
+      battleId: "battle-2",
+      duration: 300,
+      elapsed: 300,
+      myScore: "2564",
+      myScoreText: "2564",
+      myRank: 1,
+      myName: "天绮一也",
+      opponents: [{ anchorId: "333", label: "对手1", score: "1", scoreText: "1", rank: 2 }],
+    });
+
+    await controller.flush();
+
+    const md = await fs.readFile(path.join(tempDir, "record.pk.md"), "utf-8");
+    expect(md).toContain("`333`");
+    expect(md).toContain("对手1");
+  });
+
   it("should not write a pk report when there is no pk message", async () => {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "xml-stream-controller-"));
     tempDirs.push(tempDir);

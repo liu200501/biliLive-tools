@@ -17,3 +17,6 @@ docs/.vitepress/cache
 docs/.vitepress/.temp
 
 .DS_Store
+
+# dev 模式隔离用的 userData（BILILIVE_DEV_USERDATA）
+.dev-userdata

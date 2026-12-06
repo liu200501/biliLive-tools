@@ -87,6 +87,33 @@
             <n-form-item>
               <template #label>
                 <Tip
+                  text="保存路径"
+                  tip="录制器独立保存路径，为空时使用设置中的全局保存文件夹<br/>同一直播间添加多个录制器时可指定不同路径，如 D:\录播\原画"
+                ></Tip>
+              </template>
+              <n-input
+                v-model:value="config.savePath"
+                placeholder="为空时使用全局保存文件夹，如 D:\录播\原画"
+                clearable
+              />
+            </n-form-item>
+            <n-form-item>
+              <template #label>
+                <Tip
+                  text="命名规则"
+                  tip="录制器独立命名规则，为空时使用全局命名规则<br/>支持{platform}{channelId}{remarks}{owner}{title}{year}等变量"
+                ></Tip>
+              </template>
+              <n-input
+                v-model:value="config.nameRule"
+                placeholder="为空时使用全局命名规则"
+                clearable
+                spellcheck="false"
+              />
+            </n-form-item>
+            <n-form-item>
+              <template #label>
+                <Tip
                   :text="textInfo.common.recorderType.text"
                   :tip="textInfo.common.recorderType.tip"
                 ></Tip>
@@ -908,10 +935,12 @@ import { useConfirm, useBreakpoints } from "@renderer/hooks";
 import { defaultRecordConfig } from "@biliLive-tools/shared/enum.js";
 import { cloneDeep } from "lodash-es";
 
-import type { Recorder } from "@biliLive-tools/types";
+import type { Recorder, GlobalRecorder } from "@biliLive-tools/types";
 
 interface Props {
   id?: string;
+  /** 新建时归属的录制配置 id，空表示默认配置 */
+  profileId?: string;
 }
 const notice = useNotification();
 const { appConfig } = storeToRefs(useAppConfig());
@@ -961,6 +990,81 @@ const globalFieldsObj = ref<Record<NonNullable<Recorder["noGlobalFollowFields"]>
 
 const recordConfig = cloneDeep(defaultRecordConfig);
 const config = ref(recordConfig);
+
+const PLATFORM_CONFIG_KEY = {
+  Bilibili: "bilibili",
+  DouYu: "douyu",
+  HuYa: "huya",
+  DouYin: "douyin",
+  XHS: "xhs",
+  TikTok: "tiktok",
+} as const;
+
+/** 当前配置的录制参数，空 profileId 表示默认配置 */
+const profileConfig = computed<GlobalRecorder>(() => {
+  const fallback = appConfig.value.recorder;
+  if (!props.profileId) return fallback;
+  return (
+    (appConfig.value.recorderProfiles ?? []).find((p) => p.id === props.profileId)?.config ??
+    fallback
+  );
+});
+
+/** 把配置参数套到录制器上，并标记为不跟随全局，避免被全局设置覆盖 */
+const applyProfileConfig = <
+  T extends { providerId: Recorder["providerId"]; noGlobalFollowFields?: string[] },
+>(
+  recorder: T,
+): T => {
+  const globalConfig = profileConfig.value;
+  const platform = globalConfig[PLATFORM_CONFIG_KEY[recorder.providerId]] as unknown as
+    | Record<string, unknown>
+    | undefined;
+  const result: Record<string, unknown> = { ...recorder };
+  const independent = new Set<string>(
+    Array.isArray(recorder.noGlobalFollowFields) ? recorder.noGlobalFollowFields : [],
+  );
+
+  const setField = (key: string, value: unknown) => {
+    if (value === undefined) return;
+    result[key] = value;
+    independent.add(key);
+  };
+
+  setField("savePath", globalConfig.savePath);
+  setField("nameRule", globalConfig.nameRule);
+  setField("quality", platform?.quality);
+  setField("formatName", platform?.formatName);
+  setField("codecName", platform?.codecName);
+  setField("videoFormat", globalConfig.videoFormat);
+  setField("recorderType", globalConfig.recorderType);
+  setField("segment", globalConfig.segment);
+  setField("convert2Mp4", globalConfig.convert2Mp4);
+  setField("saveCover", globalConfig.saveCover);
+  setField("qualityRetry", globalConfig.qualityRetry);
+  setField("debugLevel", globalConfig.debugLevel);
+  setField("disableProvideCommentsWhenRecording", globalConfig.disableProvideCommentsWhenRecording);
+  setField("saveGiftDanma", globalConfig.saveGiftDanma);
+  setField("saveSCDanma", globalConfig.saveSCDanma);
+  setField("savePkDanma", globalConfig.savePkDanma);
+  setField("saveDanmaStats2DB", globalConfig.saveDanmaStats2DB);
+  setField("useServerTimestamp", globalConfig.useServerTimestamp);
+  // 账号按平台取
+  setField("uid", platform?.uid);
+  setField("cookie", platform?.cookie);
+  setField("cookieMode", platform?.cookieMode);
+  setField("source", platform?.source);
+  setField("api", platform?.api);
+  setField("customHost", platform?.customHost);
+  setField("useM3U8Proxy", platform?.useM3U8Proxy);
+  setField("segmentOnTitleChange", platform?.segmentOnTitleChange);
+  setField("doubleScreen", platform?.doubleScreen);
+  setField("proxy", platform?.proxy);
+
+  result.noGlobalFollowFields = Array.from(independent);
+  return result as unknown as T;
+};
+
 const xhsRedId = computed({
   get: () => String(config.value.uid ?? "").split("-")[1] ?? "",
   set: (value: string) => {
@@ -977,6 +1081,14 @@ const confirm = async () => {
       duration: 1000,
     });
     return;
+  }
+
+  // 清理空白字符串，空值表示跟随全局配置
+  if (config.value.savePath != null && !config.value.savePath.trim()) {
+    config.value.savePath = "";
+  }
+  if (config.value.nameRule != null && !config.value.nameRule.trim()) {
+    config.value.nameRule = "";
   }
 
   if (config.value.providerId === "Bilibili" && !config.value.uid) {
@@ -1006,7 +1118,8 @@ const confirm = async () => {
     if (!props.id) return;
     await recoderApi.update(props.id, { id: props.id, ...config.value });
   } else {
-    await recoderApi.add(config.value);
+    // 新增时把直播间归属到当前录制配置
+    await recoderApi.add({ ...config.value, profileId: props.profileId ?? "" });
   }
   emits("confirm");
   showModal.value = false;
@@ -1048,9 +1161,9 @@ const onChannelIdInputEnd = async () => {
       });
       return;
     }
+    // 直接使用后端返回的完整配置，并套用当前录制配置的参数
+    config.value = applyProfileConfig(res);
     initGlobalFields();
-    // 直接使用后端返回的完整配置
-    config.value = res;
     owner.value = res.remarks || "";
   } finally {
     channelIdResolving.value = false;

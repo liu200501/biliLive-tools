@@ -259,6 +259,12 @@ const checkLiveStatusAndRecord: Recorder["checkLiveStatusAndRecord"] = async fun
         // Cookie: this.auth,
       },
       proxy: this.proxy,
+      // PK 报文只有数字 uid：录制中先读缓存，结束时再补一次，
+      // 让 xml / pk.md 里的对手尽量带上昵称与主页
+      anchorOptions: {
+        resolveAnchor: (uid: string) => getAnchorProfile(uid),
+        ensureAnchor: (uids: string[]) => resolveAnchorProfiles(uids),
+      },
     },
     onEnd,
     async () => {

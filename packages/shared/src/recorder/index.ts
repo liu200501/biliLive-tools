@@ -807,15 +807,7 @@ export async function createRecorderManager(appConfig: AppConfig) {
     manager,
     config: recorderConfig,
     addRecorder: async (recorder: RecorderConfigType) => {
-      const recorders = appConfig.get("recorders");
-      if (
-        recorders.some(
-          (item) =>
-            item.channelId === recorder.channelId && item.providerId === recorder.providerId,
-        )
-      ) {
-        return null;
-      }
+      // 允许同一房间添加多个录制器（不同配置同时录制成多个文件）
       recorderConfig.add(recorder);
       const data = recorderConfig.get(recorder.id);
       if (!data) return null;

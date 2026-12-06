@@ -40,6 +40,13 @@ import type { Theme, GlobalConfig } from "@biliLive-tools/types";
 
 export let mainWin: BrowserWindow;
 export let container = createContainer();
+
+// 开发调试用：设置环境变量后使用独立 userData 目录，避免与已安装的正式版互相干扰（单实例锁/配置文件）
+const devUserData = process.env["BILILIVE_DEV_USERDATA"];
+if (devUserData) {
+  app.setPath("userData", devUserData);
+}
+
 const powerSaveController = new PowerSaveController(powerSaveBlocker);
 const fileDialogHistory = new FileDialogHistory(
   new Store<FileDialogPaths>({ name: "file-dialog-state" }),

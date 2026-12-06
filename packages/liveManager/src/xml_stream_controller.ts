@@ -124,6 +124,26 @@ function scoreBar(value: number, max: number, width = 18): string {
   return `${bar} ${Math.round(ratio * 100)}%`;
 }
 
+/** 主播档案的最小形态（只需昵称与主页），由外部注入 */
+export interface PkAnchorProfileLike {
+  name?: string;
+  homepage?: string;
+}
+
+/**
+ * 战报补全逻辑的注入点。
+ *
+ * liveManager 不依赖抖音录制器，因此这里只留回调：
+ * - resolveAnchor：同步读缓存（录制过程中随时可用）；
+ * - ensureAnchor：生成战报前触发一次补全（如请求抖音用户接口），失败静默。
+ */
+export interface PkAnchorOptions {
+  resolveAnchor?: (uid: string) => PkAnchorProfileLike | undefined;
+  ensureAnchor?: (uids: string[]) => Promise<void> | void;
+  /** 等待 ensureAnchor 的最长时间，默认 4s */
+  ensureTimeoutMs?: number;
+}
+
 interface PkAnchorStat {
   anchorId: string | null;
   label: string;
@@ -160,7 +180,24 @@ interface PkBattle {
   samples: PkSample[];
 }
 
-function collectPkBattles(messages: DouyinPkMessage[]): PkBattle[] {
+/** 战报里出现过的所有主播 uid，用于结束前统一补全 */
+export function collectPkAnchorUids(messages: DouyinPkMessage[]): string[] {
+  const uids = new Set<string>();
+  for (const message of messages) {
+    for (const opponent of message.opponents ?? []) {
+      const uid = opponent.anchorId?.trim();
+      if (uid) uids.add(uid);
+    }
+    const fallbackUid = message.opponentId?.trim();
+    if (fallbackUid) uids.add(fallbackUid);
+  }
+  return [...uids];
+}
+
+function collectPkBattles(
+  messages: DouyinPkMessage[],
+  resolveAnchor?: (uid: string) => PkAnchorProfileLike | undefined,
+): PkBattle[] {
   const battles = new Map<string, PkBattle>();
 
   const ensure = (id: string, timestamp: number) => {
@@ -198,10 +235,18 @@ function collectPkBattles(messages: DouyinPkMessage[]): PkBattle[] {
       const previous = battle.anchors.get(key);
       const score = opponent.score !== undefined ? Number(opponent.score) : previous?.score;
       if (score === undefined && !opponent.armies?.length) continue;
+      // 录制结束时会用最新的档案覆盖一次，补救「补全晚于最后一条 PK 消息」的情况
+      const profile = opponent.anchorId ? resolveAnchor?.(opponent.anchorId) : undefined;
       battle.anchors.set(key, {
         anchorId: opponent.anchorId ?? null,
-        label: opponent.anchorName || opponent.label || opponent.anchorId || "对手",
-        homepage: opponent.homepage ?? previous?.homepage,
+        label:
+          profile?.name ||
+          opponent.anchorName ||
+          previous?.label ||
+          opponent.label ||
+          opponent.anchorId ||
+          "对手",
+        homepage: profile?.homepage ?? opponent.homepage ?? previous?.homepage,
         score: score !== undefined && Number.isFinite(score) ? score : 0,
         scoreText: opponent.scoreText ?? previous?.scoreText,
         rank: opponent.rank ?? previous?.rank,
@@ -270,8 +315,12 @@ function thinSamples<T>(items: T[], limit = 24): T[] {
  * 生成 PK 战报 Markdown：按对局聚合，含总览、比分、助力榜、比分曲线。
  * 无 PK 数据时返回空字符串。
  */
-export function buildPkMarkdown(meta: XmlStreamData["meta"], messages: DouyinPkMessage[]): string {
-  const battles = collectPkBattles(messages);
+export function buildPkMarkdown(
+  meta: XmlStreamData["meta"],
+  messages: DouyinPkMessage[],
+  options: PkAnchorOptions = {},
+): string {
+  const battles = collectPkBattles(messages, options.resolveAnchor);
   if (battles.length === 0) return "";
 
   const lines: string[] = [];
@@ -468,7 +517,37 @@ export function buildPkMarkdown(meta: XmlStreamData["meta"], messages: DouyinPkM
   return lines.join("\n");
 }
 
-export function createRecordExtraDataController(savePath: string): XmlStreamController {
+const DEFAULT_ANCHOR_TIMEOUT_MS = 4000;
+
+/** 结束录制时给补全留一点时间，超时就用现有缓存生成战报 */
+async function warmUpAnchors(messages: DouyinPkMessage[], options: PkAnchorOptions): Promise<void> {
+  if (!options.ensureAnchor) return;
+  const uids = collectPkAnchorUids(messages);
+  if (uids.length === 0) return;
+
+  const task = Promise.resolve(options.ensureAnchor(uids));
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, options.ensureTimeoutMs ?? DEFAULT_ANCHOR_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([task, timeout]);
+  } catch {
+    // 补全失败不影响战报生成
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * 创建 XML / PK 战报的控制器。
+ *
+ * options 用于在结束录制时按 uid 补全主播昵称与主页（抖音 PK 报文只带数字 uid）。
+ */
+export function createRecordExtraDataController(
+  savePath: string,
+  options: PkAnchorOptions = {},
+): XmlStreamController {
   const data: XmlStreamData = {
     header: XML_FILE_HEADER,
     meta: {
@@ -601,8 +680,10 @@ export function createRecordExtraDataController(savePath: string): XmlStreamCont
   const writePkReport = async () => {
     if (pkMessages.length === 0) return;
     const mdPath = `${savePath.replace(/\.xml$/i, "")}.pk.md`;
+    // 补全可能晚于最后一条 PK 消息，这里再等一次，让战报尽量带上昵称
+    await warmUpAnchors(pkMessages, options);
     try {
-      await fs.promises.writeFile(mdPath, buildPkMarkdown(data.meta, pkMessages), "utf8");
+      await fs.promises.writeFile(mdPath, buildPkMarkdown(data.meta, pkMessages, options), "utf8");
     } catch (error) {
       console.error("写入 PK 战报失败:", error);
     }

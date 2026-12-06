@@ -1,6 +1,17 @@
 <template>
   <div class="container">
     <div class="filter-container">
+      <n-select
+        v-model:value="currentProfileId"
+        :options="profileOptions"
+        style="width: 150px"
+        placeholder="录制配置"
+      />
+      <n-button size="small" @click="createProfile">新建配置</n-button>
+      <n-button size="small" :disabled="!currentProfileId" @click="renameProfile">重命名</n-button>
+      <n-button size="small" type="error" :disabled="!currentProfileId" @click="removeProfile">
+        删除
+      </n-button>
       <n-input
         v-model:value="params.name"
         placeholder="备注或房间号"
@@ -137,7 +148,12 @@
 
     <h1 v-else>还木有添加直播捏，添加一个看看吧，支持斗鱼、虎牙、B站、抖音、小红书</h1>
 
-    <addModal :id="editId" v-model:visible="addModalVisible" @confirm="handleModalClose"></addModal>
+    <addModal
+      :id="editId"
+      :profile-id="currentProfileId"
+      v-model:visible="addModalVisible"
+      @confirm="handleModalClose"
+    ></addModal>
     <batchAddModal
       v-model:visible="batchAddModalVisible"
       @parsed="handleBatchParsed"
@@ -173,8 +189,12 @@ import SortButton from "./components/SortButton.vue";
 import { useEventListener, useStorage } from "@vueuse/core";
 import eventBus from "@renderer/utils/eventBus";
 import { toLiveVideoPlayerPage } from "@renderer/utils/pages";
+import { useAppConfig } from "@renderer/stores";
+import showInput from "@renderer/components/showInput";
+import { cloneDeep } from "lodash-es";
 
 import type { RecorderAPI } from "@biliLive-tools/http/types/recorder.js";
+import type { AppConfig, RecorderProfile } from "@biliLive-tools/types";
 
 defineOptions({
   name: "recorder",
@@ -231,6 +251,27 @@ const params = ref<Parameters<typeof recoderApi.infoList>[0]>({
   name: undefined,
   autoCheck: undefined,
   page: 1,
+});
+
+const { appConfig } = storeToRefs(useAppConfig());
+/** 当前选中的录制配置 id，空字符串表示默认配置 */
+const currentProfileId = useStorage<string>("recorder-current-profile", "");
+
+const profileOptions = computed(() => [
+  { label: "默认配置", value: "" },
+  ...(appConfig.value.recorderProfiles ?? []).map((profile) => ({
+    label: profile.name,
+    value: profile.id,
+  })),
+]);
+
+/** 当前配置的录制参数，默认配置取全局 recorder */
+const currentProfileConfig = computed(() => {
+  if (!currentProfileId.value) return appConfig.value.recorder;
+  return (
+    (appConfig.value.recorderProfiles ?? []).find((p) => p.id === currentProfileId.value)?.config ??
+    appConfig.value.recorder
+  );
 });
 
 const statusOptions = ref([
@@ -420,6 +461,7 @@ const list = computed(() => {
 const getList = async () => {
   const result = await recoderApi.infoList({
     ...params.value,
+    profileId: currentProfileId.value,
     pageSize: recorderLocalParams.value.pageSize,
     sortField: sortField.value || undefined,
     sortDirection: recorderLocalParams.value.sortDirection,
@@ -437,6 +479,23 @@ const getList = async () => {
     params.value.page = pagination.value.pageCount;
   }
 };
+
+// 切换配置时重置分页并重新拉取列表与直播状态
+watch(currentProfileId, async () => {
+  params.value.page = 1;
+  await getList();
+  await getLiveInfo(false);
+});
+
+// 当前配置被删除或失效时回退到默认配置
+watch(
+  () => appConfig.value.recorderProfiles,
+  (profiles) => {
+    if (currentProfileId.value && !(profiles ?? []).some((p) => p.id === currentProfileId.value)) {
+      currentProfileId.value = "";
+    }
+  },
+);
 
 const addModalVisible = ref(false);
 const batchAddModalVisible = ref(false);
@@ -468,6 +527,88 @@ const remove = async (id: string) => {
 
   await recoderApi.remove(id, removeHistory);
   getList();
+};
+
+const appConfigStore = useAppConfig();
+
+const saveProfiles = async (profiles: AppConfig["recorderProfiles"]) => {
+  await appConfigStore.set("recorderProfiles", profiles ?? []);
+};
+
+const createProfile = async () => {
+  const name = await showInput({ title: "新建配置", placeholder: "配置名称" });
+  const profileName = name?.trim();
+  if (!profileName) return;
+
+  const profiles = cloneDeep(appConfig.value.recorderProfiles ?? []);
+  if (profiles.some((p) => p.name === profileName)) {
+    notice.error({ title: "配置名称已存在" });
+    return;
+  }
+
+  const profile: RecorderProfile = {
+    id: crypto.randomUUID(),
+    name: profileName,
+    config: cloneDeep(currentProfileConfig.value),
+  };
+  profiles.push(profile);
+  await saveProfiles(profiles);
+  currentProfileId.value = profile.id;
+  notice.success({ title: `已创建配置「${profileName}」` });
+  await getList();
+};
+
+const renameProfile = async () => {
+  if (!currentProfileId.value) return;
+  const profiles = cloneDeep(appConfig.value.recorderProfiles ?? []);
+  const target = profiles.find((p) => p.id === currentProfileId.value);
+  if (!target) return;
+
+  const name = await showInput({ title: "重命名配置", defaultValue: target.name });
+  const profileName = name?.trim();
+  if (!profileName || profileName === target.name) return;
+  if (profiles.some((p) => p.id !== target.id && p.name === profileName)) {
+    notice.error({ title: "配置名称已存在" });
+    return;
+  }
+
+  target.name = profileName;
+  await saveProfiles(profiles);
+  notice.success({ title: "已重命名配置" });
+};
+
+const removeProfile = async () => {
+  if (!currentProfileId.value) return;
+  const profile = (appConfig.value.recorderProfiles ?? []).find(
+    (p) => p.id === currentProfileId.value,
+  );
+  if (!profile) return;
+
+  const result = await recoderApi.infoList({
+    profileId: currentProfileId.value,
+    page: 1,
+    pageSize: 9999,
+  });
+  const count = result.pagination.total;
+  const [status] = await confirm.warning({
+    title: "删除配置",
+    content:
+      count > 0
+        ? `配置「${profile.name}」下有 ${count} 个直播间，将一并删除，是否继续？`
+        : `确定删除配置「${profile.name}」？`,
+  });
+  if (!status) return;
+
+  for (const item of result.data) {
+    await recoderApi.remove(item.id);
+  }
+  const profiles = cloneDeep(appConfig.value.recorderProfiles ?? []).filter(
+    (p) => p.id !== profile.id,
+  );
+  await saveProfiles(profiles);
+  currentProfileId.value = "";
+  notice.success({ title: "配置已删除" });
+  await getList();
 };
 
 const startRecord = async (id: string) => {

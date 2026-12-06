@@ -28,11 +28,11 @@ GET https://live.douyin.com/webcast/user/
 
 已实测的两个坑（踩过一个就足以误判「接口被封了」）：
 
-| 情况 | 结果 |
-| --- | --- |
-| 缺 `target_uid` | `10033 forbidden / 暂不支持查看个人信息` |
-| 带 `Referer: https://live.douyin.com/` | 同样 `10033` |
-| `uid` 是精度丢失后的假 uid | `20001`，无数据 |
+| 情况                                   | 结果                                     |
+| -------------------------------------- | ---------------------------------------- |
+| 缺 `target_uid`                        | `10033 forbidden / 暂不支持查看个人信息` |
+| 带 `Referer: https://live.douyin.com/` | 同样 `10033`                             |
+| `uid` 是精度丢失后的假 uid             | `20001`，无数据                          |
 
 请求不带 cookie、不带账号态，只需要一个浏览器 UA；不要给它加签名参数或登录态。
 
@@ -68,7 +68,8 @@ curl -s -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 1. **关掉开关**：设置 → 直播录制 → 抖音 → 「在线补全昵称」。程序立刻停止发起查询，
    仍然使用本机解析过的直播间信息和手动档案。
 2. **手动补录**：在「PK 主播档案」里按 uid 填昵称，或用「扫描战报 / 导入单场战报」
-   批量生成待填行。手动档案优先级高于网络结果，不会被覆盖。
+   批量生成待填行，再用「一键补全昵称」让后端按 uid 批量查一遍（查到的直接写进档案）。
+   手动档案优先级高于网络结果，不会被覆盖。
 3. **换数据源**：如果找到新的、更稳定的直播间接口，只需替换
    `src/anchor.ts` 里的 `requestAnchorProfile()`，其他链路（缓存、优先级、持久化、
    战报渲染）不用动。
@@ -77,13 +78,14 @@ curl -s -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 ## 相关代码
 
-| 文件 | 职责 |
-| --- | --- |
-| `packages/DouYinRecorder/src/anchor.ts` | 接口请求、三级档案优先级、缓存与开关 |
-| `packages/DouYinRecorder/src/index.ts` | PK 事件里 fire-and-forget 触发补全 |
-| `packages/shared/src/recorder/index.ts` | 注入配置、把查询结果防抖写回 `appConfig` |
-| `packages/liveManager/src/xml_stream_controller.ts` | 战报渲染，昵称优先于「对手N」 |
-| `packages/types/src/index.ts` | `DouyinAnchorLookup` 配置结构 |
+| 文件                                                | 职责                                                                             |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `packages/DouYinRecorder/src/anchor.ts`             | 接口请求、三级档案优先级、缓存与开关                                             |
+| `packages/DouYinRecorder/src/index.ts`              | PK 事件里 fire-and-forget 触发补全；把 `resolveAnchor`/`ensureAnchor` 注入录制器 |
+| `packages/shared/src/recorder/index.ts`             | 注入配置、把查询结果防抖写回 `appConfig`                                         |
+| `packages/liveManager/src/xml_stream_controller.ts` | 战报渲染，昵称优先于「对手N」；`flush` 前按 uid 再补一次                         |
+| `packages/http/src/services/recorder.ts`            | `resolvePkReportAnchors`：设置页「一键补全昵称」的后端实现                       |
+| `packages/types/src/index.ts`                       | `DouyinAnchorLookup` 配置结构                                                    |
 
 ## 开关与缓存
 
@@ -93,3 +95,15 @@ curl -s -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 - 优先级：**本机解析 > 手动登记 > 网络补全**，网络结果只补空缺字段，不会覆盖用户填的名字。
 - 清缓存：删除 `appConfig.json` 里 `douyinAnchorLookup.cache` 的内容即可；
   删除后下次录制会重新查询。
+
+## 战报里的补全时机
+
+一场 PK 里补全可能晚于最后一条 PK 报文（尤其是对局结束得很快），因此
+`writePkReport()` 在写盘前会做两件事：
+
+1. 收集本次录制里所有对手 uid，调一次注入的 `ensureAnchor`（最多等 4 秒，失败/超时静默）；
+2. 用注入的 `resolveAnchor` 逐个读缓存，昵称与主页按
+   **运行时解析 > 手动登记 > 网络补全** 的顺序取值，仍取不到就退回 `.pk.md` 里的 `对手1 · uid`。
+
+从设置页「一键补全昵称」批量查询的结果会直接写入 `douyinAnchorProfiles`，
+对已经录完的旧战报不追溯（旧 `.pk.md` 需要重新扫码导入才会更新名称）。
